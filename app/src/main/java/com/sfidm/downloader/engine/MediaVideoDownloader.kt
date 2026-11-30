@@ -64,7 +64,6 @@ class MediaVideoDownloader(
     suspend fun updateEngine(): EngineUpdateResult = withContext(Dispatchers.IO) {
         ensureInitialized()
 
-        // 1. Try built-in updater first
         val builtIn = runCatching {
             YoutubeDL.getInstance().updateYoutubeDL(
                 context.applicationContext,
@@ -81,7 +80,6 @@ class MediaVideoDownloader(
             )
         }
 
-        // 2. Fallback: Direct binary download from GitHub releases (bypasses api.github.com 403 rate limits!)
         val directUrls = listOf(
             "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp",
             "https://github.com/yt-dlp/yt-dlp-nightly-builds/releases/latest/download/yt-dlp"
@@ -94,7 +92,7 @@ class MediaVideoDownloader(
                 val attempt = runCatching {
                     val req = Request.Builder()
                         .url(dlUrl)
-                        .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/3.2)")
+                        .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/4.0)")
                         .build()
                     webClient.newCall(req).execute().use { resp ->
                         if (!resp.isSuccessful) {
@@ -210,6 +208,7 @@ class MediaVideoDownloader(
         customName: String,
         quality: MediaQuality,
         isVault: Boolean,
+        preferredCategory: FileCategory? = null,
         speedLimitProvider: () -> Long,
         onProgress: (
             percent: Float,
@@ -234,6 +233,7 @@ class MediaVideoDownloader(
                     customName = customName,
                     quality = quality,
                     isVault = isVault,
+                    preferredCategory = preferredCategory,
                     speedLimitBytesPerSec = speedLimitProvider(),
                     extraExtractorArgs = null,
                     onProgress = { pct, detail, title ->
@@ -253,6 +253,7 @@ class MediaVideoDownloader(
                     requestedFileName = pinMedia.suggestedName,
                     threads = if (pinMedia.isVideo) 8 else 4,
                     isVault = isVault,
+                    preferredCategory = preferredCategory,
                     speedLimitProvider = speedLimitProvider
                 ) { downloaded, total, speed, resolvedName, _ ->
                     val pct = if (total > 0L) (downloaded.toFloat() / total.toFloat()) * 100f else 50f
@@ -272,7 +273,6 @@ class MediaVideoDownloader(
         }
 
         if (isYouTube) {
-            // Try Android/iOS native player clients first (avoids Deno/Node JS runtime errors on Android)
             val primaryAttempt = runCatching {
                 executeYtDlp(
                     processId = processId,
@@ -280,6 +280,7 @@ class MediaVideoDownloader(
                     customName = customName,
                     quality = quality,
                     isVault = isVault,
+                    preferredCategory = preferredCategory,
                     speedLimitBytesPerSec = speedLimitProvider(),
                     extraExtractorArgs = "youtube:player_client=android_vr,ios,android",
                     onProgress = { pct, detail, title ->
@@ -291,7 +292,6 @@ class MediaVideoDownloader(
                 return@withContext primaryAttempt.getOrThrow()
             }
 
-            // Fallback client set (tv_embedded + mweb)
             val fallbackAttempt = runCatching {
                 executeYtDlp(
                     processId = processId,
@@ -299,6 +299,7 @@ class MediaVideoDownloader(
                     customName = customName,
                     quality = quality,
                     isVault = isVault,
+                    preferredCategory = preferredCategory,
                     speedLimitBytesPerSec = speedLimitProvider(),
                     extraExtractorArgs = "youtube:player_client=tv_embedded,mweb",
                     onProgress = { pct, detail, title ->
@@ -319,6 +320,7 @@ class MediaVideoDownloader(
             customName = customName,
             quality = quality,
             isVault = isVault,
+            preferredCategory = preferredCategory,
             speedLimitBytesPerSec = speedLimitProvider(),
             extraExtractorArgs = null,
             onProgress = { pct, detail, title ->
@@ -333,6 +335,7 @@ class MediaVideoDownloader(
         customName: String,
         quality: MediaQuality,
         isVault: Boolean,
+        preferredCategory: FileCategory?,
         speedLimitBytesPerSec: Long,
         extraExtractorArgs: String?,
         onProgress: (percent: Float, detail: String, resolvedTitle: String?) -> Unit
@@ -421,7 +424,7 @@ class MediaVideoDownloader(
                 ?.maxByOrNull { it.length() }
                 ?: throw IllegalStateException("Downloaded media file not found")
 
-            val category = FileCategory.detect(downloadedFile.name, DownloadMode.MEDIA_VIDEO, quality)
+            val category = preferredCategory ?: FileCategory.detect(downloadedFile.name, DownloadMode.MEDIA_VIDEO, quality)
             val destDir = if (isVault) {
                 FileExportHelper.getVaultDir(context)
             } else {

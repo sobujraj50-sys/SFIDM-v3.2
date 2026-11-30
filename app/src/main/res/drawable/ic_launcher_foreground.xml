@@ -1,10 +1,60 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- Dark navy outer frame behind arrowhead -->
     <path
-        android:fillColor="#00D2FF"
-        android:pathData="M58,24 L36,57 L52,57 L48,84 L72,50 L56,50 Z" />
+        android:fillColor="#061A3A"
+        android:pathData="M31,50 L29,79 L58,77 L49,68 L78,39 L69,30 L40,59 Z" />
+
+    <!-- Main diagonal cyan-to-blue arrow -->
+    <path android:pathData="M33,53 L32,76 L55,75 L47,67 L77,37 L71,31 L41,61 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="77"
+                android:startY="31"
+                android:endX="32"
+                android:endY="76"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#00F5D4" />
+                <item android:offset="0.55" android:color="#00BBF9" />
+                <item android:offset="1.0" android:color="#0D47A1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Upper-left speed streaks -->
+    <path
+        android:fillColor="#00BBF9"
+        android:pathData="M39,47 L51,35 L53.5,37.5 L41.5,49.5 Z" />
+    <path
+        android:fillColor="#00F5D4"
+        android:pathData="M54,32 L60,26 L62.5,28.5 L56.5,34.5 Z" />
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M45,51 L67,29 L69.5,31.5 L47.5,53.5 Z" />
+
+    <!-- Lower-right speed streaks -->
+    <path
+        android:fillColor="#0284C7"
+        android:pathData="M53,61 L75,39 L77.5,41.5 L55.5,63.5 Z" />
+    <path
+        android:fillColor="#00BBF9"
+        android:pathData="M57,66 L69,54 L71.5,56.5 L59.5,68.5 Z" />
+    <path
+        android:fillColor="#00F5D4"
+        android:pathData="M72,51 L78,45 L80.5,47.5 L74.5,53.5 Z" />
+
+    <!-- Inner glowing circuit line -->
+    <path
+        android:strokeColor="#A7F3D0"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000"
+        android:pathData="M71,35 L58,48 L54,48 L43,59" />
 </vector>

@@ -45,6 +45,9 @@ object DownloadManager {
     private val _wifiOnly = MutableStateFlow(false)
     val wifiOnly: StateFlow<Boolean> = _wifiOnly.asStateFlow()
 
+    private val _speedHistory = MutableStateFlow(listOf(0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L))
+    val speedHistory: StateFlow<List<Long>> = _speedHistory.asStateFlow()
+
     private var initialized = false
     private lateinit var appContext: Context
     private lateinit var prefs: PrefsManager
@@ -64,7 +67,7 @@ object DownloadManager {
         initialized = true
 
         registerWifiMonitor()
-        startSchedulerTicker()
+        startSchedulerAndSpeedTicker()
 
         scope.launch {
             runCatching { mediaDownloader.ensureInitialized() }
@@ -128,15 +131,21 @@ object DownloadManager {
                 }
             })
         } catch (_: Exception) {
-            // Ignore network callback registration issues
+            // Ignore
         }
     }
 
-    private fun startSchedulerTicker() {
+    private fun startSchedulerAndSpeedTicker() {
         scope.launch {
             while (isActive) {
                 checkDueSchedules()
-                delay(1500L)
+                val currentSpeed = _downloads.value
+                    .filter { it.status == DownloadStatus.DOWNLOADING }
+                    .sumOf { it.speedBytesPerSec }
+                _speedHistory.update { old ->
+                    (old.drop(1) + currentSpeed)
+                }
+                delay(1000L)
             }
         }
     }
@@ -162,7 +171,9 @@ object DownloadManager {
         quality: MediaQuality,
         threads: Int,
         isVault: Boolean = false,
-        scheduledTimeMillis: Long = 0L
+        scheduledTimeMillis: Long = 0L,
+        preferredCategory: FileCategory? = null,
+        startImmediately: Boolean = true
     ) {
         val cleanUrl = url.trim()
         val displayTitle = customName.ifBlank {
@@ -172,8 +183,14 @@ object DownloadManager {
                 cleanUrl.substringBefore("?").substringAfterLast("/").ifBlank { "SFIDM_File" }
             }
         }
-        val detectedCategory = FileCategory.detect(displayTitle, mode, quality)
+        val detectedCategory = preferredCategory ?: FileCategory.detect(displayTitle, mode, quality)
         val isScheduled = scheduledTimeMillis > System.currentTimeMillis()
+
+        val initialStatus = when {
+            isScheduled -> DownloadStatus.SCHEDULED
+            !startImmediately -> DownloadStatus.QUEUED
+            else -> DownloadStatus.QUEUED
+        }
 
         val item = DownloadItem(
             id = UUID.randomUUID().toString(),
@@ -183,7 +200,7 @@ object DownloadManager {
             category = detectedCategory,
             quality = quality,
             threads = threads.coerceIn(1, 16),
-            status = if (isScheduled) DownloadStatus.SCHEDULED else DownloadStatus.QUEUED,
+            status = initialStatus,
             scheduledTimeMillis = if (isScheduled) scheduledTimeMillis else 0L,
             isVault = isVault
         )
@@ -192,7 +209,7 @@ object DownloadManager {
 
         if (isScheduled) {
             registerSystemAlarm(item.id, scheduledTimeMillis)
-        } else {
+        } else if (startImmediately) {
             startDownload(item.id)
         }
     }
@@ -227,7 +244,7 @@ object DownloadManager {
             )
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
         } catch (_: Exception) {
-            // In-app ticker coroutine also checks due schedules every 1.5s
+            // In-app ticker also checks schedules
         }
     }
 
@@ -270,13 +287,13 @@ object DownloadManager {
                         customName = if (isAutoLabel) "" else item.fileName,
                         quality = item.quality,
                         isVault = item.isVault,
+                        preferredCategory = item.category,
                         speedLimitProvider = { _speedLimitBytes.value }
                     ) { percent, downloaded, total, speed, detail, resolvedTitle ->
                         updateItem(id) { current ->
                             val newName = resolvedTitle ?: current.fileName
                             current.copy(
                                 fileName = newName,
-                                category = FileCategory.detect(newName, DownloadMode.MEDIA_VIDEO, current.quality),
                                 downloadedBytes = if (downloaded > 0L) downloaded else current.downloadedBytes,
                                 totalBytes = if (total > 0L) total else current.totalBytes,
                                 speedBytesPerSec = speed,
@@ -308,6 +325,7 @@ object DownloadManager {
                         requestedFileName = item.fileName,
                         threads = item.threads,
                         isVault = item.isVault,
+                        preferredCategory = item.category,
                         speedLimitProvider = { _speedLimitBytes.value }
                     ) { downloaded, total, speed, resolvedName, detectedCat ->
                         val pct = if (total > 0L) (downloaded.toFloat() / total.toFloat()) * 100f else 0f
@@ -483,11 +501,11 @@ object DownloadManager {
     }
 
     fun formatSpeed(bytesPerSec: Long): String {
-        if (bytesPerSec <= 0L) return "0 KB/s"
+        if (bytesPerSec <= 0L) return "0.0 MB/s"
         val kb = 1024.0
         val mb = kb * 1024.0
         return when {
-            bytesPerSec >= mb -> String.format("%.2f MB/s", bytesPerSec / mb)
+            bytesPerSec >= mb -> String.format("%.1f MB/s", bytesPerSec / mb)
             else -> String.format("%.0f KB/s", bytesPerSec / kb)
         }
     }

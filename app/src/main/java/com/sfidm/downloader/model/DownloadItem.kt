@@ -11,7 +11,7 @@ enum class DownloadStatus {
 
 enum class DownloadMode {
     MEDIA_VIDEO,   // YouTube, Facebook, TikTok, Instagram, Pinterest, HLS/M3U8
-    DIRECT_FILE    // Direct HTTP multi-thread downloader (4x/8x/16x)
+    DIRECT_FILE    // Direct HTTP multi-thread downloader (1-16 threads)
 }
 
 enum class FileCategory(
@@ -23,7 +23,7 @@ enum class FileCategory(
     AUDIO("Audio", "Audio", "অডিও"),
     IMAGES("Images", "Images", "ছবি"),
     DOCUMENTS("Documents", "Docs", "ডকুমেন্ট"),
-    ARCHIVES("Archives", "Archives", "জিপ/আর্কাইভ"),
+    ARCHIVES("Archives", "Archives", "আর্কাইভ"),
     APPS("Apps", "Apps", "অ্যাপস"),
     OTHERS("Others", "Others", "অন্যান্য");
 
@@ -70,14 +70,14 @@ enum class FileCategory(
 }
 
 enum class MediaQuality(val id: String, val labelEn: String, val labelBn: String) {
-    BEST("best", "Best MP4", "সর্বোচ্চ MP4"),
-    HD_1080("1080p", "1080p HD", "1080p HD"),
-    HD_720("720p", "720p HD", "720p HD"),
-    SD_480("480p", "480p SD", "480p SD"),
-    AUDIO_MP3("mp3", "Audio MP3", "অডিও MP3");
+    HD_1080("1080p", "1080p MP4", "1080p MP4"),
+    HD_720("720p", "720p MP4", "720p MP4"),
+    BEST("best", "4K Ultra", "4K আল্ট্রা"),
+    AUDIO_MP3("mp3", "MP3 Audio", "MP3 অডিও"),
+    SD_480("480p", "480p SD", "480p SD");
 
     companion object {
-        fun fromId(id: String?): MediaQuality = entries.find { it.id == id } ?: BEST
+        fun fromId(id: String?): MediaQuality = entries.find { it.id == id } ?: HD_1080
     }
 }
 
@@ -104,7 +104,7 @@ data class DownloadItem(
     val url: String,
     val mode: DownloadMode = DownloadMode.DIRECT_FILE,
     val category: FileCategory = FileCategory.OTHERS,
-    val quality: MediaQuality = MediaQuality.BEST,
+    val quality: MediaQuality = MediaQuality.HD_1080,
     val totalBytes: Long = 0L,
     val downloadedBytes: Long = 0L,
     val progressPercent: Float = 0f,

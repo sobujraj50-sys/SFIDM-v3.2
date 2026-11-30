@@ -70,7 +70,7 @@ class PrefsManager(context: Context) {
                 put("progressPercent", item.progressPercent.toDouble())
                 put("threads", item.threads)
                 val persistedStatus = when (item.status) {
-                    DownloadStatus.DOWNLOADING, DownloadStatus.QUEUED -> DownloadStatus.PAUSED
+                    DownloadStatus.DOWNLOADING -> DownloadStatus.PAUSED
                     else -> item.status
                 }
                 put("status", persistedStatus.name)
@@ -98,7 +98,7 @@ class PrefsManager(context: Context) {
                         DownloadMode.valueOf(obj.optString("mode", DownloadMode.DIRECT_FILE.name))
                     }.getOrDefault(DownloadMode.DIRECT_FILE)
                     val fileName = obj.getString("fileName")
-                    val quality = MediaQuality.fromId(obj.optString("quality", "best"))
+                    val quality = MediaQuality.fromId(obj.optString("quality", "1080p"))
                     val catStr = obj.optString("category", "")
                     val category = if (catStr.isNotBlank()) {
                         FileCategory.fromFolder(catStr)

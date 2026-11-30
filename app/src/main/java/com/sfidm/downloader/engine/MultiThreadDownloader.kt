@@ -47,6 +47,7 @@ class MultiThreadDownloader(private val context: Context) {
         requestedFileName: String,
         threads: Int,
         isVault: Boolean,
+        preferredCategory: FileCategory? = null,
         speedLimitProvider: () -> Long,
         onProgress: (downloadedBytes: Long, totalBytes: Long, speedBytesPerSec: Long, resolvedName: String, category: FileCategory) -> Unit
     ): DownloadOutcome = withContext(Dispatchers.IO) {
@@ -54,7 +55,7 @@ class MultiThreadDownloader(private val context: Context) {
         val safeName = FileExportHelper.sanitizeFileName(
             requestedFileName.ifBlank { probe.detectedFileName ?: guessFileNameFromUrl(url) }
         )
-        val category = FileCategory.detect(safeName, DownloadMode.DIRECT_FILE)
+        val category = preferredCategory ?: FileCategory.detect(safeName, DownloadMode.DIRECT_FILE)
 
         val targetDir = if (isVault) {
             FileExportHelper.getVaultDir(context)
@@ -93,7 +94,7 @@ class MultiThreadDownloader(private val context: Context) {
             val headReq = Request.Builder()
                 .url(url)
                 .head()
-                .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/3.2)")
+                .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/4.0)")
                 .build()
             client.newCall(headReq).execute().use { resp ->
                 if (resp.isSuccessful) {
@@ -113,7 +114,7 @@ class MultiThreadDownloader(private val context: Context) {
             val rangeReq = Request.Builder()
                 .url(url)
                 .header("Range", "bytes=0-0")
-                .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/3.2)")
+                .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/4.0)")
                 .build()
             client.newCall(rangeReq).execute().use { resp ->
                 val contentRange = resp.header("Content-Range")
@@ -172,7 +173,7 @@ class MultiThreadDownloader(private val context: Context) {
                     val req = Request.Builder()
                         .url(url)
                         .header("Range", "bytes=$start-$end")
-                        .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/3.2)")
+                        .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/4.0)")
                         .build()
 
                     client.newCall(req).execute().use { resp ->
@@ -217,7 +218,7 @@ class MultiThreadDownloader(private val context: Context) {
         val existingBytes = if (targetFile.exists()) targetFile.length() else 0L
         val reqBuilder = Request.Builder()
             .url(url)
-            .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/3.2)")
+            .header("User-Agent", "Mozilla/5.0 (Android 14; Mobile; SFIDM/4.0)")
 
         if (existingBytes > 0L && (knownTotal <= 0L || existingBytes < knownTotal)) {
             reqBuilder.header("Range", "bytes=$existingBytes-")
